@@ -591,9 +591,7 @@ if builder == "latex":
 
     if _babel_lang:
         latex_elements["babel"] = rf"""
-% LuaLaTeX: prefer Babel locale mechanism.
-\usepackage[provide=*]{{babel}}
-\babelprovide[main]{{{_babel_lang}}}
+\usepackage[{_babel_lang}]{{babel}}
 \selectlanguage{{{_babel_lang}}}
 """
 
