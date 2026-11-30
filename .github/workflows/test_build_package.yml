@@ -46,7 +46,13 @@ jobs:
 
     - name: Build package
       run: |
-        uv build --no-sources
+        uv run --locked python scripts/build_release.py
+
+    - name: Validate release dependencies
+      env:
+        HERMESBABY_RELEASE_DIST: dist
+      run: |
+        uv run --locked pytest tests/test_release_package.py
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4

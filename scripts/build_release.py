@@ -49,7 +49,7 @@ def pin_dependencies(pyproject, dependencies):
 
 def main():
     dist = ROOT / "dist"
-    if dist.exists() and any(dist.iterdir()):
+    if dist.exists() and any(path.name != ".gitignore" for path in dist.iterdir()):
         raise ValueError("dist must be empty before building release artifacts")
     dependencies = export_dependencies()
     with tempfile.TemporaryDirectory(prefix="hermesbaby-release-") as temp:
