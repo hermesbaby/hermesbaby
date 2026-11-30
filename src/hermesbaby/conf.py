@@ -424,7 +424,7 @@ else:
     # Linux and other Unix-like systems
     _latex_main_font = "DejaVu Sans"
     _latex_font_config = r"""
-\setmainfont{DejaVu Sans}[
+\setmainfont{DejaVuSans}[
   Extension=.ttf,
   UprightFont=*,
   BoldFont=*-Bold,
