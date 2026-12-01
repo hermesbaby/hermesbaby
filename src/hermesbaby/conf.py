@@ -592,7 +592,7 @@ if builder == "latex":
     if _babel_lang:
         if _babel_lang == "ngerman":
             latex_elements["babel"] = rf"""
-\usepackage[ngerman]{{babel}}
+\usepackage[ngerman,shorthands=off]{{babel}}
 \selectlanguage{{ngerman}}
 """
         else:
