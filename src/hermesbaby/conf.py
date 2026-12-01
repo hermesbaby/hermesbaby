@@ -590,8 +590,15 @@ if builder == "latex":
     _babel_lang = ExtBabel(language, use_polyglossia=False).language if language else ""
 
     if _babel_lang:
-        latex_elements["babel"] = rf"""
-\usepackage[{_babel_lang}]{{babel}}
+        if _babel_lang == "ngerman":
+            latex_elements["babel"] = rf"""
+\usepackage[ngerman]{{babel}}
+\selectlanguage{{ngerman}}
+"""
+        else:
+            latex_elements["babel"] = rf"""
+\usepackage[provide=*]{{babel}}
+\babelprovide[main]{{{_babel_lang}}}
 \selectlanguage{{{_babel_lang}}}
 """
 
