@@ -424,7 +424,7 @@ else:
     # Linux and other Unix-like systems
     _latex_main_font = "DejaVu Sans"
     _latex_font_config = r"""
-\setmainfont{DejaVu Sans}[
+\setmainfont{DejaVuSans}[
   Extension=.ttf,
   UprightFont=*,
   BoldFont=*-Bold,
@@ -590,8 +590,13 @@ if builder == "latex":
     _babel_lang = ExtBabel(language, use_polyglossia=False).language if language else ""
 
     if _babel_lang:
-        latex_elements["babel"] = rf"""
-% LuaLaTeX: prefer Babel locale mechanism.
+        if _babel_lang == "ngerman":
+            latex_elements["babel"] = rf"""
+\usepackage[ngerman,shorthands=off]{{babel}}
+\selectlanguage{{ngerman}}
+"""
+        else:
+            latex_elements["babel"] = rf"""
 \usepackage[provide=*]{{babel}}
 \babelprovide[main]{{{_babel_lang}}}
 \selectlanguage{{{_babel_lang}}}

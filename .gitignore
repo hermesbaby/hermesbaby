@@ -17,6 +17,7 @@
 .devcontainer/.startup.log
 __pycache__/
 *.pyc
+*.egg-info/
 
 .venv/
 

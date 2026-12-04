@@ -126,6 +126,30 @@ Happy coding specifications ;-) "
 
 ## Development and Testing
 
+### Release dependencies
+
+Tagged releases are built and published by `.github/workflows/test_build_package_publish.yml`.
+The release build runs `uv run --locked python scripts/build_release.py` with an
+empty `dist/` directory. It exports the universal runtime dependency set from
+`uv.lock` using `uv export --locked`, excluding development groups, and inserts
+the exact versions and environment markers into a temporary source distribution.
+Both the published source distribution and wheel are built from that metadata.
+Normal development and lockfile generation continue to use the dependency ranges
+in `pyproject.toml`.
+
+Before publishing, the workflow compares both artifacts' dependency metadata to
+the lock export and installs the wheel in a clean environment to check every
+applicable version and the CLI. The same build and validation run in the
+non-release packaging workflow. To run the validation locally after a release
+build, use:
+
+```bash
+HERMESBABY_RELEASE_DIST=dist uv run --locked pytest tests/test_release_package.py
+```
+
+Update and commit `uv.lock` before a release; a stale lock or an export that
+cannot be represented as exact registry requirements fails the build.
+
 ### Running End-to-End (E2E) Tests
 
 The E2E tests are written using [BATS](https://github.com/bats-core/bats-core). To run them manually, ensure you have [uv](https://docs.astral.sh/uv/) installed and run `uv sync --all-groups`.
