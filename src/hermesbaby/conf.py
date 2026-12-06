@@ -374,8 +374,18 @@ Require all denied
 """
 
 def setup_app__htaccess(app):
+    from functools import partial
+    from hermesbaby.web_access_ctrl.create_htaccess_entries import (
+        access_policy_outdated, add_access_information,
+    )
+
     app.connect("builder-inited", _htaccess_on_builder_inited)
-    app.connect("html-page-context", _htaccess_page_context)
+    app.connect("html-page-context", partial(
+        add_access_information,
+        policy_path=os.path.join(web_root_dir, ".htaccess"),
+        master_doc=master_doc,
+    ))
+    app.connect("env-get-outdated", partial(access_policy_outdated, master_doc=master_doc))
 
 app_setups.append(setup_app__htaccess)
 
@@ -386,16 +396,6 @@ def _htaccess_on_builder_inited(app):
         if not os.path.exists(htaccess_path):
             with open(htaccess_path, "w") as f:
                 f.write(htaccess_default_content)
-
-def _htaccess_page_context(app, pagename, templatename, context, doctree):
-    if pagename == master_doc:
-        from hermesbaby.web_access_ctrl.create_htaccess_entries import (
-            policy_from_htaccess, render_access_information,
-        )
-        policy = policy_from_htaccess(os.path.join(web_root_dir, ".htaccess"))
-        if policy is not None:
-            context["body"] += render_access_information(policy)
-
 
 ### Options for latex / PDF output ############################################
 # @see https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-latex-output

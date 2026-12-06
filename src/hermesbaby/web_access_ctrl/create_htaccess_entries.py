@@ -104,6 +104,19 @@ def render_access_information(policy):
     return "".join(parts)
 
 
+def add_access_information(app, pagename, templatename, context, doctree, *, policy_path, master_doc):
+    if pagename == master_doc:
+        policy = policy_from_htaccess(policy_path)
+        if policy is not None:
+            context["body"] += render_access_information(policy)
+
+
+def access_policy_outdated(app, env, added, changed, removed, *, master_doc):
+    if app.builder.format == "html" and master_doc in env.found_docs and master_doc not in removed:
+        return [master_doc]
+    return []
+
+
 def get_ldap_path(name):
     from pyad import aduser, adgroup
 

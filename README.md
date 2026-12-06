@@ -124,6 +124,59 @@ Apply changes to some `docs/*/index.md` ... and so on.
 
 Happy coding specifications ;-) "
 
+## Access to published documentation
+
+`hb htaccess update <project-directory>` resolves the principals in the
+project's configured `htaccess.yaml` and writes `docs/web_root/.htaccess`
+(the source directory can be configured). Re-run it after changing the policy,
+then rebuild and deploy the documentation. The generated index shows the
+configured policy, not the current visitor's LDAP membership. Principals that
+cannot be resolved are omitted from Apache authorization.
+
+Existing policies remain valid and grant **read only** (GET and HEAD):
+
+```yaml
+ldap-user:
+  - alice
+ldap-group:
+  - Engineering
+```
+
+For independent read and DELETE permissions, use the same principal keys
+inside operation sections:
+
+```yaml
+read:
+  ldap-user:
+    - alice
+    - bob
+  ldap-group:
+    - Engineering
+delete:
+  ldap-user:
+    - alice
+  ldap-group:
+    - Documentation-Maintainers
+```
+
+Users and groups within an operation are alternatives. A missing, null, or
+empty operation denies that operation; in particular, legacy and read-only
+policies never grant DELETE. Delete access does not imply read access, and
+neither policy grants PUT. Do not mix top-level legacy principal keys with
+`read` or `delete`. Older HermesBaby versions do not understand the new
+format. Optional group expansion continues to describe the read groups only.
+
+The generated directives require Apache 2.4 with the appropriate authentication
+and authorization modules and an existing LDAP/authentication configuration.
+Apache must allow `AuthConfig` overrides for the published directory. The
+generated `AuthMerging Off` prevents the parent directory's authorization
+from being combined with this policy. Administrators must ensure that no
+more-specific directory, file, location, or other server configuration
+overrides or combines the policy to grant additional methods, and that the
+generated `.htaccess` is deployed to every applicable document tree.
+Custom `.htaccess` files are not interpreted as HermesBaby policies and do not
+produce access information on the index.
+
 ## Development and Testing
 
 ### Release dependencies

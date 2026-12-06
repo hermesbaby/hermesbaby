@@ -3,7 +3,9 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import time
+from types import SimpleNamespace
 import urllib.error
 import urllib.request
 
@@ -89,6 +91,79 @@ def test_policy_html_is_escaped():
     assert "<img" not in rendered
     assert "&lt;img" in rendered
     assert "&quot;x&quot;" in rendered
+
+
+def test_sphinx_page_context_preserves_existing_content(tmp_path, resolve):
+    generate(tmp_path, {"read": {"ldap-user": ["alice"]}})
+    context = {"body": '<p>Existing <a href="other.html">link</a></p>'}
+    access.add_access_information(None, "other", None, context, None,
+                                  policy_path=tmp_path / ".htaccess", master_doc="index")
+    assert "Read permissions" not in context["body"]
+    access.add_access_information(None, "index", None, context, None,
+                                  policy_path=tmp_path / ".htaccess", master_doc="index")
+    assert '<a href="other.html">link</a>' in context["body"]
+    assert "Read permissions (GET/HEAD)" in context["body"]
+    assert "Deletion permissions (DELETE)</h3><p>Not permitted." in context["body"]
+
+
+def test_sphinx_build_renders_access_information(tmp_path, resolve):
+    pytest.importorskip("sphinx.application")
+    webroot = tmp_path / "web_root"
+    webroot.mkdir()
+    generate(webroot, {"read": {"ldap-user": ['<img src=x onerror="x">']},
+                       "delete": {"ldap-group": ["team"]}})
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "conf.py").write_text(
+        "from functools import partial\n"
+        "from hermesbaby.web_access_ctrl.create_htaccess_entries import add_access_information, access_policy_outdated\n"
+        "project = 'Example'\n"
+        f"html_extra_path = [{str(webroot)!r}]\n"
+        "def setup(app):\n"
+        f"    app.connect('html-page-context', partial(add_access_information, policy_path={str(webroot / '.htaccess')!r}, master_doc='index'))\n"
+        "    app.connect('env-get-outdated', partial(access_policy_outdated, master_doc='index'))\n"
+    )
+    (source / "index.rst").write_text(
+        "Welcome\n=======\n\n`Original link <https://example.com/>`_\n"
+    )
+    output = tmp_path / "html"
+    command = [sys.executable, "-m", "sphinx", "-q", "-W", "-b", "html", str(source), str(output)]
+    subprocess.run(command, check=True, capture_output=True)
+    page = (output / "index.html").read_text(encoding="utf-8")
+    assert "Original link" in page
+    assert "Read permissions (GET/HEAD)" in page
+    assert "Deletion permissions (DELETE)" in page
+    assert "team" in page
+    assert "<img src=x" not in page
+    assert "&lt;img" in page
+    generate(webroot, {"delete": {"ldap-user": ["deleter"]}})
+    subprocess.run(command, check=True, capture_output=True)
+    page = (output / "index.html").read_text(encoding="utf-8")
+    assert "Read permissions (GET/HEAD)</h3><p>Not permitted." in page
+    assert "deleter" in page
+    assert "team" not in page
+    assert (output / ".htaccess").read_text() == (webroot / ".htaccess").read_text()
+
+
+def test_ldap_resolution_and_quoting(monkeypatch):
+    class ADUser:
+        @staticmethod
+        def from_cn(name):
+            return SimpleNamespace(dn="CN=person,OU=People,DC=example")
+
+    class ADGroup:
+        @staticmethod
+        def from_cn(name):
+            return SimpleNamespace(dn='CN=Team "A",OU=Groups,DC=example')
+
+    fake_pyad = SimpleNamespace(aduser=SimpleNamespace(ADUser=ADUser),
+                                adgroup=SimpleNamespace(ADGroup=ADGroup))
+    monkeypatch.setitem(sys.modules, "pyad", fake_pyad)
+    assert access.get_ldap_path('alice "A"') == ("user", 'Require user "alice \\"A\\""')
+    monkeypatch.setattr(ADUser, "from_cn", lambda name: None)
+    assert access.get_ldap_path("team") == (
+        "group", 'Require ldap-group "CN=Team \\"A\\",OU=Groups,DC=example"'
+    )
 
 
 def test_legacy_unrelated_settings_and_empty_operations():
@@ -182,6 +257,18 @@ def test_apache_method_authorization(tmp_path, monkeypatch):
                     method == "DELETE" and user in ("deleter", "member")
                 )
                 assert (request(method, user) not in (401, 403)) == allowed, (method, user)
+        source.write_text(yaml.safe_dump({"ldap-user": ["reader"]}))
+        access.main([], source, docroot / ".htaccess", None)
+        assert request("GET", "reader") == 200
+        assert request("DELETE", "reader") in (401, 403)
+        source.write_text(yaml.safe_dump({"delete": {"ldap-user": ["deleter"]}}))
+        access.main([], source, docroot / ".htaccess", None)
+        assert request("GET", "deleter") in (401, 403)
+        assert request("DELETE", "deleter") not in (401, 403)
+        source.write_text("{}")
+        access.main([], source, docroot / ".htaccess", None)
+        assert request("GET", "reader") in (401, 403)
+        assert request("DELETE", "deleter") in (401, 403)
     finally:
         server.terminate()
         server.wait(timeout=10)
