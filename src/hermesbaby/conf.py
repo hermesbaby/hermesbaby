@@ -1053,12 +1053,17 @@ def _add_files_to_output_folder(app):
             src_file = os.path.join(additional_files_dir, "index.html.jinja")
             dst_file = os.path.join(app.builder.outdir, "index.html")
             import jinja2
+            from hermesbaby.web_access_ctrl.create_htaccess_entries import (
+                policy_from_htaccess, render_access_information,
+            )
             template_loader = jinja2.FileSystemLoader(searchpath=additional_files_dir)
             template_env = jinja2.Environment(loader=template_loader)
             template = template_env.get_template("index.html.jinja")
+            policy = policy_from_htaccess(os.path.join(web_root_dir, ".htaccess"))
             rendered_content = template.render(
                 title=config.syms["DOC__TITLE"].str_value,
-                basename=_pdf_basename
+                basename=_pdf_basename,
+                access_information=render_access_information(policy) if policy is not None else None,
             )
             with open(dst_file, "w", encoding="utf-8") as f_dst:
                 f_dst.write(rendered_content)

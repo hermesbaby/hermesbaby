@@ -1,0 +1,18 @@
+<section class="hermesbaby-access-policy">
+    <h2>Access to published documentation</h2>
+    {% for operation, label in operations %}
+    <h3>{{ label }}</h3>
+    {% if policy[operation]["ldap-user"] or policy[operation]["ldap-group"] %}
+    <ul>
+        {% for key in principal_keys %}
+        {% for name in policy[operation][key] %}
+        <li>{{ key }}: {{ name }}</li>
+        {% endfor %}
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p>Not permitted.</p>
+    {% endif %}
+    {% endfor %}
+    <p>Listed principals are configured permissions; unresolved directory entries are not granted access.</p>
+</section>

@@ -43,7 +43,7 @@ def test_legacy_and_explicit_read_are_equivalent(tmp_path, resolve):
     policy = access.policy_from_htaccess(tmp_path / ".htaccess")
     assert policy == access.normalize_policy(read)
     assert "Read permissions (GET/HEAD)" in access.render_access_information(policy)
-    assert "Deletion permissions (DELETE)</h3><p>Not permitted." in access.render_access_information(policy)
+    assert "Not permitted." in access.render_access_information(policy)
     assert "Require method GET HEAD" in legacy
     assert "Require method DELETE" not in legacy
     assert "Require method PUT" not in legacy
@@ -90,7 +90,7 @@ def test_policy_html_is_escaped():
     rendered = access.render_access_information(policy)
     assert "<img" not in rendered
     assert "&lt;img" in rendered
-    assert "&quot;x&quot;" in rendered
+    assert "&#34;x&#34;" in rendered or "&quot;x&quot;" in rendered
 
 
 def test_sphinx_page_context_preserves_existing_content(tmp_path, resolve):
@@ -103,7 +103,8 @@ def test_sphinx_page_context_preserves_existing_content(tmp_path, resolve):
                                   policy_path=tmp_path / ".htaccess", master_doc="index")
     assert '<a href="other.html">link</a>' in context["body"]
     assert "Read permissions (GET/HEAD)" in context["body"]
-    assert "Deletion permissions (DELETE)</h3><p>Not permitted." in context["body"]
+    assert "Deletion permissions (DELETE)" in context["body"]
+    assert "Not permitted." in context["body"]
 
 
 def test_sphinx_build_renders_access_information(tmp_path, resolve):
@@ -139,10 +140,28 @@ def test_sphinx_build_renders_access_information(tmp_path, resolve):
     generate(webroot, {"delete": {"ldap-user": ["deleter"]}})
     subprocess.run(command, check=True, capture_output=True)
     page = (output / "index.html").read_text(encoding="utf-8")
-    assert "Read permissions (GET/HEAD)</h3><p>Not permitted." in page
+    assert "Read permissions (GET/HEAD)" in page
+    assert "Not permitted." in page
     assert "deleter" in page
     assert "team" not in page
     assert (output / ".htaccess").read_text() == (webroot / ".htaccess").read_text()
+
+
+def test_pdf_index_template_displays_escaped_access_policy():
+    from pathlib import Path
+    from jinja2 import Environment, FileSystemLoader
+
+    template_dir = Path(access.__file__).parent.parent / "additional-files-for-out"
+    template = Environment(loader=FileSystemLoader(template_dir)).get_template("index.html.jinja")
+    policy = access.normalize_policy({"read": {"ldap-user": ['<img src=x onerror="x">']}})
+    page = template.render(title="Example", basename="Example",
+                           access_information=access.render_access_information(policy))
+    assert '<iframe id="pdf-viewer"' in page
+    assert "Read permissions (GET/HEAD)" in page
+    assert "Deletion permissions (DELETE)" in page
+    assert "Not permitted." in page
+    assert "&lt;img" in page
+    assert "<img src=x" not in page
 
 
 def test_ldap_resolution_and_quoting(monkeypatch):

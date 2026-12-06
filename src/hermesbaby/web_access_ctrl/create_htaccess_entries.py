@@ -18,7 +18,6 @@
 
 import argparse
 import base64
-import html
 import json
 import os
 import sys
@@ -88,20 +87,17 @@ def policy_from_htaccess(path):
 
 
 def render_access_information(policy):
-    parts = ['<section class="hermesbaby-access-policy"><h2>Access to published documentation</h2>']
-    for operation, label in (("read", "Read permissions (GET/HEAD)"),
-                             ("delete", "Deletion permissions (DELETE)")):
-        parts.append(f"<h3>{label}</h3>")
-        entries = [
-            f"<li>{html.escape(key)}: {html.escape(name)}</li>"
-            for key in PRINCIPAL_KEYS for name in policy[operation][key]
-        ]
-        if entries:
-            parts.append("<ul>" + "".join(entries) + "</ul>")
-        else:
-            parts.append("<p>Not permitted.</p>")
-    parts.append("<p>Listed principals are configured permissions; unresolved directory entries are not granted access.</p></section>")
-    return "".join(parts)
+    from jinja2 import Environment, FileSystemLoader
+
+    template = Environment(
+        loader=FileSystemLoader(os.path.dirname(__file__)), autoescape=True
+    ).get_template("access_information.html.jinja")
+    return template.render(
+        policy=policy,
+        principal_keys=PRINCIPAL_KEYS,
+        operations=(("read", "Read permissions (GET/HEAD)"),
+                    ("delete", "Deletion permissions (DELETE)")),
+    )
 
 
 def add_access_information(app, pagename, templatename, context, doctree, *, policy_path, master_doc):
