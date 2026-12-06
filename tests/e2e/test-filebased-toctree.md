@@ -33,6 +33,16 @@ The selected cases combine related conditions where they share the same build
 setup, but keep mode compatibility and manual-directive behavior separate
 because they exercise opposite TOC sources.
 
+## Implemented testcase matrix
+
+| Testcase | Design technique / selected factors | Expected result and coverage |
+| --- | --- | --- |
+| `filesystem TOC orders nested pages and defaults every depth to one without frontmatter` | Representative hierarchy; natural-order boundary (`01`, `02`, `10`); omitted-frontmatter default | Generated YAML has the expected root and nested entries in natural order, with `maxdepth: 1` at each page; nested HTML is built. |
+| `frontmatter overrides default maxdepth for its document only` | Configuration partition: one page with explicit options, descendants without frontmatter | The titled page uses its `maxdepth: 3`; root and nested pages retain `maxdepth: 1`. |
+| `excluded and hidden paths are omitted while page-less folders remain traversable` | Combined path-filtering cases with a page-less intermediate directory | Hidden and excluded pages are absent from TOC and output; traversal still reaches a visible nested page. |
+| `explicit toctree directives are ignored in filesystem mode` | Negative parser interaction: unresolved manual directive in filesystem mode | Build succeeds, generated page remains present, and the missing directive target is not built. |
+| `directive mode remains the default and authored toctrees still work` | Default-mode compatibility control | No generated `_toc.yml` appears; the authored directive still builds its child. |
+
 ## Triage from the full case set
 
 The complete combinatorial set would vary Markdown versus reStructuredText,
