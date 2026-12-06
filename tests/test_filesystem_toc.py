@@ -129,6 +129,28 @@ def test_build_toc_ignores_symlinked_directories(tmp_path):
     assert build_toc_from_filesystem(source_dir) == {"root": "index"}
 
 
+def test_hidden_path_exclusions_do_not_exclude_static_root():
+    from hermesbaby.exclude_patterns import compute_exclude_patterns
+    from sphinx.util.matching import Matcher
+
+    class Symbol:
+        def __init__(self, value):
+            self.str_value = value
+
+    class Config:
+        syms = {
+            "BUILD__DIRS__BUILD": Symbol("out/docs"),
+            "I18N__DIR_LOCALES": Symbol("_locales"),
+        }
+
+    matcher = Matcher(compute_exclude_patterns(Config()))
+
+    assert not matcher(".")
+    assert not matcher("./custom.css")
+    assert matcher("./.hidden.md")
+    assert matcher("./.hidden-folder")
+
+
 def test_html_build_generates_filesystem_toc_and_ignores_manual_directives(
     cli_runner, project_dir
 ):
