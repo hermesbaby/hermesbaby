@@ -32,15 +32,62 @@ The cases are derived from the access-policy requirements using:
   generated rules must not contain PUT authorization. An invalid update must
   not replace a previously generated policy.
 
-## Coverage and triage
+## Implemented Bats test cases
 
-| Bats case | Observable coverage |
-| --- | --- |
-| Legacy and explicit read | Equivalent Apache and index output, read method, missing DELETE and PUT grants, existing link retained, delete denial displayed |
-| Combined to delete-only | Read and delete methods, mapped delete group, no PUT grant, escaped principal, preserved link, and refreshed output after removing read |
-| Mixed declarations | Actionable failure and preservation of the prior `.htaccess` |
-| Empty operations | Empty delete does not grant DELETE; clearing both policies emits `Require all denied` and displays both denials after rebuilding |
-| Unknown and malformed | CLI failure and diagnostics for an unknown operation and a non-list principal declaration, without creating an authorization file |
+The IDs below identify the actual `@test` cases in `test-access-policy.bats`;
+each uses the isolated project and mocked directory described above.
+
+| ID | Bats test name | Inputs and steps | Expected results asserted |
+| --- | --- | --- | --- |
+| B1 | `legacy and explicit read policies produce identical output and deny DELETE` | Generate/build a legacy policy with user `alice` and group `Engineering`, then replace it with an equivalent explicit read policy and rebuild. | Generated `.htaccess` and index access section match; GET/HEAD is present, DELETE and PUT are absent; index labels, deletion denial and original link remain. |
+| B2 | `combined and delete-only policies update the built index and Apache rules` | Generate/build a combined policy with read and delete users and groups, including an HTML-like read user; replace it with a delete-only user and rebuild. | Combined output contains both method branches and the mapped delete group, but no PUT; the index escapes the HTML-like name and retains the link. After rebuilding, read is absent, DELETE and `bob` are present, denial is displayed, and the old delete group is gone. |
+| B3 | `invalid mixed policies fail without replacing existing authorization` | Generate a legacy policy, then attempt an update mixing a legacy user with an explicit delete section. | The update fails with a mixing diagnostic and the previously generated `.htaccess` is unchanged. |
+| B4 | `empty operations deny access and remove previously generated grants` | Generate/build an explicit read user with empty delete, then replace it with empty read and delete sections and rebuild. | Initially GET/HEAD is present and DELETE absent; after clearing both, `Require all denied` replaces method directives, the old user disappears from the index, and two denial messages are shown. |
+| B5 | `unknown operations and malformed principals fail with diagnostics` | Attempt updates with an unknown `write` section and with a scalar delete user instead of a list. | Each update fails with its respective diagnostic and does not create `.htaccess`. |
+
+## Coverage matrix
+
+Cells list the specific cases that directly assert the indicated outcome, not
+every case in which it might incidentally occur. B2 and B4 each have two
+successive policy states; the descriptions above identify which state applies.
+“Pytest” refers to `tests/test_access_policy.py`, not to an end-to-end Bats
+assertion.
+
+### Policy-state decision matrix
+
+“Present” and “absent” refer to generated method directives, not observed HTTP
+authorization. Each row is an implemented Bats policy state.
+
+| State | Policy input | Read principals | Delete principals | GET/HEAD directive | DELETE directive | Expected index |
+| --- | --- | --- | --- | --- | --- | --- |
+| B1 legacy | Top-level keys | `alice`, `Engineering` | Missing | Present | Absent | Read and delete labels; deletion not permitted |
+| B1 explicit | `read` only, equivalent principals | `alice`, `Engineering` | Missing | Same output as legacy | Same output as legacy | Same access section as legacy |
+| B2 combined | `read` and `delete` | HTML-like user, `Engineering` | `alice`, `Maintainers` | Present | Present; mapped group asserted | Escaped user; both group names; original link |
+| B2 updated | `delete` only | Missing | `bob` | Absent | Present | Denial message and `bob`; old `Maintainers` absent |
+| B4 initial | `read` plus empty `delete` | `alice` | Empty | Present | Absent | `alice` and denial message |
+| B4 updated | Empty `read` and `delete` | Empty | Empty | Absent | Absent | Two denial messages; old `alice` absent |
+
+### Requirements traceability matrix
+
+| Requirement / observable | B1 | B2 | B3 | B4 | B5 | Other coverage |
+| --- | --- | --- | --- | --- | --- | --- |
+| Legacy and explicit read outputs equivalent | ✓ | — | — | — | — | `test_legacy_and_explicit_read_are_equivalent` |
+| GET/HEAD method branch | ✓ | ✓ | — | ✓ | — | `test_method_branches`; Apache request test |
+| DELETE branch and delete group mapping | — | ✓ | — | — | — | `test_method_branches`; LDAP syntax and group-file Apache request test |
+| Missing or empty delete has no DELETE branch | ✓ | — | — | ✓ | — | `test_method_branches`; Apache legacy request test |
+| Delete-only has no read branch | — | ✓ | — | — | — | `test_method_branches`; Apache delete-only request test |
+| Empty policy explicitly denies | — | — | — | ✓ | — | `test_method_branches`; Apache empty-policy request test |
+| No PUT method directive | ✓ | ✓ | — | — | — | `test_method_branches`; Apache PUT request test |
+| Index access labels | ✓ | — | — | — | — | `test_sphinx_page_context_preserves_existing_content` |
+| Index denial message | ✓ | ✓ | — | ✓ | — | `test_sphinx_page_context_preserves_existing_content` |
+| Escaped policy text and preserved existing link | — | ✓ | — | — | — | `test_sphinx_build_renders_access_information` |
+| Incremental rebuild removes stale policy text | — | ✓ | — | ✓ | — | `test_sphinx_build_renders_access_information` |
+| Mixed policy rejected without replacing output | — | — | ✓ | — | — | `test_invalid_policies` (rejection) |
+| Unknown operation and malformed list rejected | — | — | — | — | ✓ | `test_invalid_policies` |
+| Real HTTP method decisions / parent authorization | — | — | — | — | — | `test_apache_method_authorization` (when Apache is available) |
+| Live LDAP membership | — | — | — | — | — | Not covered |
+
+## Triage and limitations
 
 These are representative partitions, not the full Cartesian product of policy
 shapes, principal names, operations, and errors. The expensive CLI/Sphinx
