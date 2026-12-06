@@ -13,3 +13,5 @@ hb html --partly docs/architecture
 hb html --partly docs/architecture/system-overview.md
 ```
 
+See the [filesystem-based TOC guide](hermesbaby/concepts/filesystem-based-toc.md)
+for automatically deriving navigation from your documentation folders.

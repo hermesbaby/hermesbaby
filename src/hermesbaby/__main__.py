@@ -33,6 +33,7 @@ import typer
 from hermesbaby.kconfig_overrides import (
     CFG_CONFIG_PRELOADED_MARKER,
     apply_kconfig_env_overrides,
+    build_config_compat_from_env,
     export_kconfig_to_env,
 )
 
@@ -42,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 CFG_CONFIG_CUSTOM_FILE = ".hermesbaby"
 CFG_CONFIG_ENV_PREFIX = "CONFIG_"
+_REGENERATE_FILESYSTEM_TOC_COMMAND = "internal-regenerate-filesystem-toc"
 
 
 def _lazy_import_git():
@@ -276,6 +278,7 @@ def _build_common(
     build_dir = Path(kconfig.syms["BUILD__DIRS__BUILD"].str_value) / (out_name or ctx.info_name)
     if language:
         build_dir = Path(build_dir) / language
+    child_env["HERMESBABY_BUILD_DIR"] = str(build_dir.resolve())
     source_dir = _get_source_dir_with_part(part)
     executable = _resolve_tool(tool_name)
 
@@ -293,6 +296,20 @@ def _build_common(
         f"{build_dir}",
     ]
 
+    if (
+        tool_name == "sphinx-autobuild"
+        and kconfig.syms["DOC__TOCTREE_MODE_FILESYSTEM"].str_value == "y"
+    ):
+        pre_build_argv = [
+            sys.executable,
+            "-m",
+            "hermesbaby",
+            _REGENERATE_FILESYSTEM_TOC_COMMAND,
+            str(source_dir),
+            str(build_dir),
+        ]
+        command += ["--pre-build", " ".join(f'"{arg}"' for arg in pre_build_argv)]
+
     for _ in range(verbose):
         command.insert(1, "-v")
 
@@ -304,6 +321,7 @@ def _build_common(
 
     # Create log directory if it doesn't exist
     build_dir.mkdir(parents=True, exist_ok=True)
+    _generate_filesystem_toc(kconfig, source_dir, build_dir)
 
     # Open log files
     console_log = build_dir / "console.log"
@@ -376,6 +394,31 @@ def _build_common(
     except subprocess.CalledProcessError as e:
         # Exit gracefully without showing traceback
         sys.exit(e.returncode)
+
+
+def _generate_filesystem_toc(kconfig, source_dir: Path, build_dir: Path) -> None:
+    if kconfig.syms["DOC__TOCTREE_MODE_FILESYSTEM"].str_value != "y":
+        return
+
+    import yaml
+
+    from hermesbaby.exclude_patterns import compute_exclude_patterns
+    from hermesbaby.filesystem_toc import (
+        apply_frontmatter_options,
+        build_toc_from_filesystem,
+        prune_excluded_entries,
+    )
+
+    toc_data = build_toc_from_filesystem(
+        source_dir, index_name=os.environ.get("HERMESBABY_MASTER_DOC", "index")
+    )
+    exclude_patterns = compute_exclude_patterns(kconfig)
+    prune_excluded_entries(toc_data, source_dir, exclude_patterns)
+    apply_frontmatter_options(toc_data, source_dir, exclude_patterns)
+
+    with (build_dir / "_toc.yml").open("w", encoding="utf-8") as toc_file:
+        yaml.safe_dump(toc_data, toc_file, sort_keys=False)
+
 
 def _tools_load_external_tools() -> dict:
     file_path = _get_resource_path("external_tools.json")
@@ -518,6 +561,15 @@ def version(
     )
 ):
     """CLI Tool hb"""
+
+
+@app.command(name=_REGENERATE_FILESYSTEM_TOC_COMMAND, hidden=True)
+def internal_regenerate_filesystem_toc(
+    source_dir: str = typer.Argument(...),
+    build_dir: str = typer.Argument(...),
+):
+    kconfig = build_config_compat_from_env(CFG_CONFIG_ENV_PREFIX)
+    _generate_filesystem_toc(kconfig, Path(source_dir), Path(build_dir))
 
 
 @app.command()
