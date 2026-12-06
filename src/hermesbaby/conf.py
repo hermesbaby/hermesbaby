@@ -369,12 +369,13 @@ if os.path.exists(web_root_dir):
 
 # No access to anybody
 htaccess_default_content = """
-<RequireAny>
-</RequireAny>
+AuthMerging Off
+Require all denied
 """
 
 def setup_app__htaccess(app):
     app.connect("builder-inited", _htaccess_on_builder_inited)
+    app.connect("html-page-context", _htaccess_page_context)
 
 app_setups.append(setup_app__htaccess)
 
@@ -385,6 +386,15 @@ def _htaccess_on_builder_inited(app):
         if not os.path.exists(htaccess_path):
             with open(htaccess_path, "w") as f:
                 f.write(htaccess_default_content)
+
+def _htaccess_page_context(app, pagename, templatename, context, doctree):
+    if pagename == master_doc:
+        from hermesbaby.web_access_ctrl.create_htaccess_entries import (
+            policy_from_htaccess, render_access_information,
+        )
+        policy = policy_from_htaccess(os.path.join(web_root_dir, ".htaccess"))
+        if policy is not None:
+            context["body"] += render_access_information(policy)
 
 
 ### Options for latex / PDF output ############################################
