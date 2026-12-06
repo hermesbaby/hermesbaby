@@ -1248,7 +1248,8 @@ def setup_app__normalize_toctree_placement(app):
     app.add_transform(NormalizeToctreePlacement)
 
 
-app_setups.append(setup_app__normalize_toctree_placement)
+if config.syms["DOC__TOCTREE_MODE_FILESYSTEM"].str_value == "y":
+    app_setups.append(setup_app__normalize_toctree_placement)
 
 
 ### Manage todos with "todo" ##################################################
