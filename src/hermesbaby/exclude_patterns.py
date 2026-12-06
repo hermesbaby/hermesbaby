@@ -14,6 +14,9 @@ def compute_exclude_patterns(config) -> List[str]:
     return [
         config.syms["BUILD__DIRS__BUILD"].str_value + "/**",
         "README.md",
+        ".*",
+        "**/.*",
+        *_exclude_any_depth(".*"),
         *_exclude_any_depth(".git"),
         *_exclude_any_depth(".venv"),
         *_exclude_any_depth("_attachments"),
