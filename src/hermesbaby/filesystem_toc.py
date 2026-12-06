@@ -124,7 +124,11 @@ def collect_toctree_options(
     options_by_docname: Dict[str, Dict[str, Any]] = {}
 
     for md_file in sorted(source_dir.rglob("*.md")):
-        if md_file.is_symlink() or matcher(md_file.relative_to(source_dir).as_posix()):
+        if (
+            md_file.is_symlink()
+            or any(_is_hidden(part) for part in md_file.relative_to(source_dir).parts)
+            or matcher(md_file.relative_to(source_dir).as_posix())
+        ):
             continue
         toctree = _read_frontmatter(md_file).get("toctree")
         if not isinstance(toctree, dict):
