@@ -405,6 +405,7 @@ def _generate_filesystem_toc(kconfig, source_dir: Path, build_dir: Path) -> None
     from hermesbaby.exclude_patterns import compute_exclude_patterns
     from hermesbaby.filesystem_toc import (
         apply_frontmatter_options,
+        apply_default_maxdepth,
         build_toc_from_filesystem,
         prune_excluded_entries,
     )
@@ -415,6 +416,7 @@ def _generate_filesystem_toc(kconfig, source_dir: Path, build_dir: Path) -> None
     exclude_patterns = compute_exclude_patterns(kconfig)
     prune_excluded_entries(toc_data, source_dir, exclude_patterns)
     apply_frontmatter_options(toc_data, source_dir, exclude_patterns)
+    apply_default_maxdepth(toc_data)
 
     with (build_dir / "_toc.yml").open("w", encoding="utf-8") as toc_file:
         yaml.safe_dump(toc_data, toc_file, sort_keys=False)

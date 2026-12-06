@@ -53,6 +53,7 @@ def test_build_toc_uses_first_page_when_folder_has_no_index(tmp_path):
 
 def test_frontmatter_options_are_applied_after_exclusions(tmp_path):
     from hermesbaby.filesystem_toc import (
+        apply_default_maxdepth,
         apply_frontmatter_options,
         build_toc_from_filesystem,
         prune_excluded_entries,
@@ -71,17 +72,44 @@ def test_frontmatter_options_are_applied_after_exclusions(tmp_path):
     toc = build_toc_from_filesystem(tmp_path)
     prune_excluded_entries(toc, tmp_path, ["**/README.md"])
     apply_frontmatter_options(toc, tmp_path, ["**/README.md"])
+    apply_default_maxdepth(toc)
 
     assert toc == {
         "root": "index",
+        "options": {"maxdepth": 1},
         "entries": [
             {
                 "file": "section/index",
                 "title": "Design",
-                "options": {"caption": "Architecture"},
+                "options": {"caption": "Architecture", "maxdepth": 1},
             }
         ],
     }
+
+
+def test_default_maxdepth_does_not_override_frontmatter(tmp_path):
+    from hermesbaby.filesystem_toc import (
+        apply_default_maxdepth,
+        apply_frontmatter_options,
+        build_toc_from_filesystem,
+    )
+
+    (tmp_path / "index.md").touch()
+    section = tmp_path / "section"
+    section.mkdir()
+    (section / "index.md").write_text(
+        "---\ntoctree:\n  options:\n    maxdepth: 3\n---\n", encoding="utf-8"
+    )
+    (section / "nested").mkdir()
+    (section / "nested" / "index.md").touch()
+
+    toc = build_toc_from_filesystem(tmp_path)
+    apply_frontmatter_options(toc, tmp_path)
+    apply_default_maxdepth(toc)
+
+    assert toc["options"] == {"maxdepth": 1}
+    assert toc["entries"][0]["options"] == {"maxdepth": 3}
+    assert toc["entries"][0]["entries"][0]["options"] == {"maxdepth": 1}
 
 
 def test_build_toc_ignores_symlinked_directories(tmp_path):
@@ -130,7 +158,12 @@ def test_html_build_generates_filesystem_toc_and_ignores_manual_directives(
 
     generated_toc = project_dir / "out" / "docs" / "html" / "_toc.yml"
     assert generated_toc.exists()
-    assert "root: index" in generated_toc.read_text(encoding="utf-8")
+    import yaml
+
+    toc = yaml.safe_load(generated_toc.read_text(encoding="utf-8"))
+    assert toc["root"] == "index"
+    assert toc["options"]["maxdepth"] == 1
+    assert all(entry["options"]["maxdepth"] == 1 for entry in toc["entries"])
     assert (project_dir / "out" / "docs" / "html" / "01-intro.html").exists()
     assert (project_dir / "out" / "docs" / "html" / "02-design" / "index.html").exists()
 

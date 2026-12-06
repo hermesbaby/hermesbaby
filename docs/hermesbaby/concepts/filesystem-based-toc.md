@@ -41,7 +41,9 @@ are added, removed, or renamed. Sphinx's configured exclusions are omitted
 from the generated hierarchy.
 
 Use Markdown frontmatter to set toctree entry titles or options that cannot
-be inferred from the filesystem:
+be inferred from the filesystem. Frontmatter is optional: without an
+`options.maxdepth` value, each page's generated toctree defaults to depth 1.
+You can override this depth for a page:
 
 ```yaml
 ---

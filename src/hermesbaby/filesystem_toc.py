@@ -161,6 +161,23 @@ def apply_frontmatter_options(
     return toc_data
 
 
+def apply_default_maxdepth(toc_data: Dict[str, Any], maxdepth: int = 1) -> Dict[str, Any]:
+    """Set a finite default depth without overriding document frontmatter."""
+    docname = toc_data.get("root", toc_data.get("file"))
+    if docname is not None:
+        options = toc_data.setdefault("options", {})
+        options.setdefault("maxdepth", maxdepth)
+
+    for key in ("entries", "subtrees"):
+        children = toc_data.get(key)
+        if isinstance(children, list):
+            for child in children:
+                if isinstance(child, dict):
+                    apply_default_maxdepth(child, maxdepth)
+
+    return toc_data
+
+
 def _relative_source_path(docname: str, source_dir: Path) -> Optional[str]:
     for suffix in (".md", ".rst"):
         candidate = source_dir / f"{docname}{suffix}"
