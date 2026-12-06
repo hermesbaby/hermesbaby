@@ -31,6 +31,7 @@ import shutil
 import urllib3
 import yaml
 from hermesbaby.config_runtime import build_config_compat_from_env
+from hermesbaby.exclude_patterns import compute_exclude_patterns
 from hermesbaby.copyright import format_copyright
 from docutils import nodes
 from sphinx.addnodes import tabular_col_spec
@@ -76,6 +77,10 @@ if not config.syms:
     raise RuntimeError(
         "No HermesBaby CONFIG_* values found in environment. Run Sphinx via `hb` commands."
     )
+if config.syms["DOC__TOCTREE_MODE_FILESYSTEM"].str_value == "y":
+    # Explicit toctree directives are ignored in filesystem mode; their
+    # unresolved references are warned about while parsing, before transforms.
+    suppress_warnings.append("toc.not_readable")
 
 
 ### PATHS #####################################################################
@@ -249,28 +254,10 @@ html_context = {}
 
 source_suffix = [".rst", ".md", ".ipynb"]
 
-def _exclude_any_depth(dir, ext=""):
-    return [
-        f"{dir}/*{ext}",
-        f"{dir}/**/*{ext}",
-        f"**/{dir}/*{ext}",
-        f"**/{dir}/**/*{ext}"
-    ]
-
 # Any .rst files place here to be downward compatible.
 # Hermesbaby focuses on (Myst) Markdown and declares reSTructured text
 # as obsolete
-exclude_patterns = [
-    config.syms["BUILD__DIRS__BUILD"].str_value + "/**",
-    "README.md",
-    *_exclude_any_depth(".git"),
-    *_exclude_any_depth(".venv"),
-    *_exclude_any_depth("_attachments"),
-    *_exclude_any_depth("_attachments"),
-    *_exclude_any_depth("_listings"),
-    *_exclude_any_depth("_unused"),
-    *_exclude_any_depth(config.syms["I18N__DIR_LOCALES"].str_value),
-]
+exclude_patterns = compute_exclude_patterns(config)
 
 ## Let's expand `some string` to `some string` instead of *some string*
 default_role = "code"
@@ -1226,6 +1213,43 @@ if True:
 # @see https://sphinx-copybutton.readthedocs.io
 
 extensions.append("sphinx_copybutton")
+
+
+### Manage document hierarchy from the filesystem #############################
+
+if config.syms["DOC__TOCTREE_MODE_FILESYSTEM"].str_value == "y":
+    extensions.append("sphinx_external_toc")
+    use_multitoc_numbering = True
+    _build_realpath = os.path.realpath(
+        os.environ.get(
+            "HERMESBABY_BUILD_DIR",
+            os.path.join(
+                _cwd_realpath,
+                config.syms["BUILD__DIRS__BUILD"].str_value,
+                os.environ.get("HERMESBABY_COMMAND", "html"),
+                os.environ.get("HERMESBABY_LANGUAGE", ""),
+            ),
+        )
+    )
+    external_toc_path = os.path.join(_build_realpath, "_toc.yml")
+    external_toc_exclude_missing = False
+
+    def setup_app__drop_manual_toctrees(app):
+        from hermesbaby.filesystem_toc import DropManualToctrees
+
+        app.add_transform(DropManualToctrees)
+
+    app_setups.append(setup_app__drop_manual_toctrees)
+
+
+def setup_app__normalize_toctree_placement(app):
+    from hermesbaby.toctree_placement import NormalizeToctreePlacement
+
+    app.add_transform(NormalizeToctreePlacement)
+
+
+if config.syms["DOC__TOCTREE_MODE_FILESYSTEM"].str_value == "y":
+    app_setups.append(setup_app__normalize_toctree_placement)
 
 
 ### Manage todos with "todo" ##################################################
