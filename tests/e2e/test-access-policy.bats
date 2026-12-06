@@ -123,3 +123,54 @@ EOF
     run cmp "$BATS_TEST_TMPDIR/previous" docs/web_root/.htaccess
     assert_success
 }
+
+@test "empty operations deny access and remove previously generated grants" {
+    cat > docs/htaccess.yaml <<'EOF'
+read:
+  ldap-user: [alice]
+delete: {}
+EOF
+    run python -m hermesbaby htaccess update .
+    assert_success
+    run python -m hermesbaby html
+    assert_success
+    assert_file_contains out/docs/html/.htaccess 'Require method GET HEAD'
+    assert_file_not_contains out/docs/html/.htaccess 'Require method DELETE'
+    assert_file_contains out/docs/html/index.html 'ldap-user: alice'
+    assert_file_contains out/docs/html/index.html 'Not permitted\.'
+
+    cat > docs/htaccess.yaml <<'EOF'
+read: {}
+delete: {}
+EOF
+    run python -m hermesbaby htaccess update .
+    assert_success
+    run python -m hermesbaby html
+    assert_success
+    assert_file_contains out/docs/html/.htaccess 'Require all denied'
+    assert_file_not_contains out/docs/html/.htaccess 'Require method'
+    assert_file_not_contains out/docs/html/index.html 'ldap-user: alice'
+    run grep -c 'Not permitted\.' out/docs/html/index.html
+    assert_success
+    assert_output '2'
+}
+
+@test "unknown operations and malformed principals fail with diagnostics" {
+    cat > docs/htaccess.yaml <<'EOF'
+read: {}
+write: {}
+EOF
+    run python -m hermesbaby htaccess update .
+    assert_failure
+    assert_output --partial 'Unknown operation or setting: write'
+    assert_file_not_exist docs/web_root/.htaccess
+
+    cat > docs/htaccess.yaml <<'EOF'
+delete:
+  ldap-user: alice
+EOF
+    run python -m hermesbaby htaccess update .
+    assert_failure
+    assert_output --partial 'delete.ldap-user must be a list'
+    assert_file_not_exist docs/web_root/.htaccess
+}
