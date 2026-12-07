@@ -365,8 +365,6 @@ web_root_dir = os.path.join(_src_realpath, "web_root")
 if os.path.exists(web_root_dir):
     html_extra_path.append(web_root_dir)
 
-# In case the file web_root_dir / .htaccess does not exist, then we create a .htaccess file with the htaccess_default_content in the target directory which is the root folder of the output directory. We do this only in case the builder is "html":
-
 # No access to anybody
 htaccess_default_content = """
 AuthMerging Off
@@ -379,22 +377,23 @@ def setup_app__htaccess(app):
         access_policy_outdated, add_access_information,
     )
 
-    app.connect("builder-inited", _htaccess_on_builder_inited)
+    policy_path = os.path.join(web_root_dir, ".htaccess")
+    app.connect("builder-inited", partial(_htaccess_on_builder_inited, policy_path=policy_path))
     app.connect("html-page-context", partial(
         add_access_information,
-        policy_path=os.path.join(web_root_dir, ".htaccess"),
+        policy_path=policy_path,
         master_doc=master_doc,
     ))
     app.connect("env-get-outdated", partial(access_policy_outdated, master_doc=master_doc))
 
 app_setups.append(setup_app__htaccess)
 
-def _htaccess_on_builder_inited(app):
-
-    if app.builder.name == "dirhtml" or app.builder.name == "html":
+def _htaccess_on_builder_inited(app, *, policy_path):
+    if app.builder.name in ("dirhtml", "html"):
         htaccess_path = os.path.join(app.outdir, ".htaccess")
-        if not os.path.exists(htaccess_path):
-            with open(htaccess_path, "w") as f:
+        # Sphinx copies an existing source policy later, but does not remove stale copies.
+        if not os.path.exists(policy_path) or not os.path.exists(htaccess_path):
+            with open(htaccess_path, "w", encoding="utf-8") as f:
                 f.write(htaccess_default_content)
 
 ### Options for latex / PDF output ############################################

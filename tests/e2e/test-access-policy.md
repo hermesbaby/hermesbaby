@@ -26,8 +26,9 @@ The cases are derived from the access-policy requirements using:
 - **Metamorphic comparison:** equivalent legacy and explicit policies must
   produce identical `.htaccess` files and access-information sections.
 - **State-transition testing:** rebuild after changing a combined policy to
-  delete-only, and after changing a read-only policy to an empty policy. These
-  transitions check that stale permissions disappear from both outputs.
+  delete-only, replacing a read-only policy with an empty policy, or removing
+  the generated source `.htaccess` entirely. These transitions check that
+  stale permissions disappear from both outputs.
 - **Security-oriented examples:** an HTML-like principal must be escaped;
   generated rules must not contain PUT authorization. An invalid update must
   not replace a previously generated policy.
@@ -44,11 +45,12 @@ each uses the isolated project and mocked directory described above.
 | B3 | `invalid mixed policies fail without replacing existing authorization` | Generate a legacy policy, then attempt an update mixing a legacy user with an explicit delete section. | The update fails with a mixing diagnostic and the previously generated `.htaccess` is unchanged. |
 | B4 | `empty operations deny access and remove previously generated grants` | Generate/build an explicit read user with empty delete, then replace it with empty read and delete sections and rebuild. | Initially GET/HEAD is present and DELETE absent; after clearing both, `Require all denied` replaces method directives, the old user disappears from the index, and two denial messages are shown. |
 | B5 | `unknown operations and malformed principals fail with diagnostics` | Attempt updates with an unknown `write` section and with a scalar delete user instead of a list. | Each update fails with its respective diagnostic and does not create `.htaccess`. |
+| B6 | `removing the source policy revokes existing grants on rebuild` | Build with read and DELETE grants, remove `web_root/.htaccess`, and rebuild into the same output directory. | The output `.htaccess` denies all access without merging parent grants; both method branches and both index principals disappear. |
 
 ## Coverage matrix
 
 Cells list the specific cases that directly assert the indicated outcome, not
-every case in which it might incidentally occur. B2 and B4 each have two
+every case in which it might incidentally occur. B2, B4, and B6 each have two
 successive policy states; the descriptions above identify which state applies.
 “Pytest” refers to `tests/test_access_policy.py`, not to an end-to-end Bats
 assertion.
@@ -66,27 +68,30 @@ authorization. Each row is an implemented Bats policy state.
 | B2 updated | `delete` only | Missing | `bob` | Absent | Present | Denial message and `bob`; old `Maintainers` absent |
 | B4 initial | `read` plus empty `delete` | `alice` | Empty | Present | Absent | `alice` and denial message |
 | B4 updated | Empty `read` and `delete` | Empty | Empty | Absent | Absent | Two denial messages; old `alice` absent |
+| B6 initial | `read` and `delete` | `alice` | `bob` | Present | Present | Both principals listed |
+| B6 updated | Source `.htaccess` removed | Missing | Missing | Absent | Absent | Two denial messages; both old principals absent |
 
 ### Requirements traceability matrix
 
-| Requirement / observable | B1 | B2 | B3 | B4 | B5 | Other coverage |
-| --- | --- | --- | --- | --- | --- | --- |
-| Legacy and explicit read outputs equivalent | ✓ | — | — | — | — | `test_legacy_and_explicit_read_are_equivalent` |
-| GET/HEAD method branch | ✓ | ✓ | — | ✓ | — | `test_method_branches`; Apache request test |
-| DELETE method branch | — | ✓ | — | — | — | `test_method_branches`; Apache request test |
-| Read and delete LDAP group DNs emitted without surrounding quotes | — | ✓ | — | — | — | `test_ldap_resolution_and_quoting` also checks escaping of special characters; Apache syntax check |
-| Missing or empty delete has no DELETE branch | ✓ | — | — | ✓ | — | `test_method_branches`; Apache legacy request test |
-| Delete-only has no read branch | — | ✓ | — | — | — | `test_method_branches`; Apache delete-only request test |
-| Empty policy explicitly denies | — | — | — | ✓ | — | `test_method_branches`; Apache empty-policy request test |
-| No PUT method directive | ✓ | ✓ | — | — | — | `test_method_branches`; Apache PUT request test |
-| Index access labels | ✓ | — | — | — | — | `test_sphinx_page_context_preserves_existing_content` |
-| Index denial message | ✓ | ✓ | — | ✓ | — | `test_sphinx_page_context_preserves_existing_content` |
-| Escaped policy text and preserved existing link | — | ✓ | — | — | — | `test_sphinx_build_renders_access_information` |
-| Incremental rebuild removes stale policy text | — | ✓ | — | ✓ | — | `test_sphinx_build_renders_access_information` |
-| Mixed policy rejected without replacing output | — | — | ✓ | — | — | `test_invalid_policies` (rejection) |
-| Unknown operation and malformed list rejected | — | — | — | — | ✓ | `test_invalid_policies` |
-| Real HTTP method decisions / parent authorization | — | — | — | — | — | `test_apache_method_authorization` (when Apache is available) |
-| Live LDAP membership | — | — | — | — | — | Not covered |
+| Requirement / observable | B1 | B2 | B3 | B4 | B5 | B6 | Other coverage |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Legacy and explicit read outputs equivalent | ✓ | — | — | — | — | — | `test_legacy_and_explicit_read_are_equivalent` |
+| GET/HEAD method branch | ✓ | ✓ | — | ✓ | — | ✓ | `test_method_branches`; Apache request test |
+| DELETE method branch | — | ✓ | — | — | — | ✓ | `test_method_branches`; Apache request test |
+| Read and delete LDAP group DNs emitted without surrounding quotes | — | ✓ | — | — | — | — | `test_ldap_resolution_and_quoting` also checks escaping of special characters; Apache syntax check |
+| Missing or empty delete has no DELETE branch | ✓ | — | — | ✓ | — | ✓ | `test_method_branches`; Apache legacy request test |
+| Delete-only has no read branch | — | ✓ | — | — | — | — | `test_method_branches`; Apache delete-only request test |
+| Empty policy explicitly denies | — | — | — | ✓ | — | — | `test_method_branches`; Apache empty-policy request test |
+| Missing source policy replaces previous grants with default denial | — | — | — | — | — | ✓ | `test-htaccess.bats` covers a fresh build without a policy |
+| No PUT method directive | ✓ | ✓ | — | — | — | — | `test_method_branches`; Apache PUT request test |
+| Index access labels | ✓ | — | — | — | — | — | `test_sphinx_page_context_preserves_existing_content` |
+| Index denial message | ✓ | ✓ | — | ✓ | — | ✓ | `test_sphinx_page_context_preserves_existing_content` |
+| Escaped policy text and preserved existing link | — | ✓ | — | — | — | — | `test_sphinx_build_renders_access_information` |
+| Incremental rebuild removes stale policy text | — | ✓ | — | ✓ | — | ✓ | `test_sphinx_build_renders_access_information` |
+| Mixed policy rejected without replacing output | — | — | ✓ | — | — | — | `test_invalid_policies` (rejection) |
+| Unknown operation and malformed list rejected | — | — | — | — | ✓ | — | `test_invalid_policies` |
+| Real HTTP method decisions / parent authorization | — | — | — | — | — | — | `test_apache_method_authorization` (when Apache is available) |
+| Live LDAP membership | — | — | — | — | — | — | Not covered |
 
 ## Triage and limitations
 

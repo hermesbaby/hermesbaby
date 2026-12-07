@@ -174,6 +174,8 @@ from being combined with this policy. Administrators must ensure that no
 more-specific directory, file, location, or other server configuration
 overrides or combines the policy to grant additional methods, and that the
 generated `.htaccess` is deployed to every applicable document tree.
+If `web_root/.htaccess` is absent, an HTML rebuild replaces any previous output
+`.htaccess` with a deny-all policy.
 Custom `.htaccess` files are not interpreted as HermesBaby policies and do not
 produce access information on the index.
 
