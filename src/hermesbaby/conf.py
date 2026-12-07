@@ -1189,7 +1189,12 @@ mermaid_params += ["-p", winning_config_realpath("puppeteer.config.json")]
 # Styling
 mermaid_params += ["--backgroundColor", "transparent"]
 mermaid_params += ["--theme", "forest"]
-mermaid_params += ["--width", "400"]
+
+# NOTE: "mermaid-cli" >= 11 renamed "--width"/"--height" to "--size" (a single
+# maximum dimension). Use "--size" so PDF builds work with current
+# "mermaid-cli" releases; this only affects the PDF/latex builder, since HTML
+# renders client-side via "mermaid_output_format = raw" above.
+mermaid_params += ["--size", "400"]
 
 mermaid_d3_zoom = True
 

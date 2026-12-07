@@ -71,6 +71,25 @@ marker strings is converted; see
 `hermesbaby/concepts/github-markdown.md` for the one known limitation
 regarding backslash-escaped markers.
 
+## Negative and boundary cases
+
+A fenced code block containing alert-like text stays a code block, not an
+admonition:
+
+```text
+> [!NOTE]
+> rendered as code, not as an admonition
+```
+
+A GitHub alert nested one level inside another block quote still converts,
+since the transform looks at every block quote in the document, regardless
+of nesting:
+
+> Outer quote, unrelated to the alert below.
+>
+> > [!NOTE]
+> > Nested alert.
+
 ## Other GFM features already supported by MyST
 
 Strikethrough: ~~deleted text~~.

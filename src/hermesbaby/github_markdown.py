@@ -56,7 +56,7 @@ _ALERT_NODE_CLASSES = {
 # followed by other text on the same line (e.g. "[!NOTE] custom title")
 # is intentionally not recognized, as GitHub does not support that either.
 _ALERT_MARKER_RE = re.compile(
-    r"^\[!(" + "|".join(_ALERT_NODE_CLASSES) + r")\][ \t]*\r?\n?"
+    r"^\[!(" + "|".join(_ALERT_NODE_CLASSES) + r")\][ \t]*(?:\r?\n|$)"
 )
 
 
