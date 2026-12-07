@@ -116,18 +116,30 @@ def access_policy_outdated(app, env, added, changed, removed, *, master_doc):
 def get_ldap_path(name):
     from pyad import aduser, adgroup
 
-    def apache_arg(value):
+    def validate_arg(value):
         if any(ord(char) < 32 or ord(char) == 127 for char in value):
             raise ValueError("LDAP principal contains a control character")
+
+    def apache_user_arg(value):
+        validate_arg(value)
         return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    def apache_group_expr(value):
+        validate_arg(value)
+        # ldap-group consumes the whole string expression, including any quotes.
+        # Octal escapes preserve literals through config and expression parsing.
+        body = value.rstrip(" ")
+        return body.translate(str.maketrans({
+            "\\": r"\134", '"': r"\042", "'": r"\047", "%": r"\045", "$": r"\044",
+        })) + r"\040" * (len(value) - len(body))
 
     try:
         user = aduser.ADUser.from_cn(name)
         if user and user.dn:
             if "OU=Groups" in user.dn:
-                return "group", f"Require ldap-group {apache_arg(user.dn)}"
+                return "group", f"Require ldap-group {apache_group_expr(user.dn)}"
             else:
-                return "user", f"Require user {apache_arg(name)}"
+                return "user", f"Require user {apache_user_arg(name)}"
     except Exception:
         pass
 
@@ -135,9 +147,9 @@ def get_ldap_path(name):
         group = adgroup.ADGroup.from_cn(name)
         if group and group.dn:
             if "OU=Groups" in group.dn:
-                return "group", f"Require ldap-group {apache_arg(group.dn)}"
+                return "group", f"Require ldap-group {apache_group_expr(group.dn)}"
             else:
-                return "user", f"Require user {apache_arg(name)}"
+                return "user", f"Require user {apache_user_arg(name)}"
     except Exception as e:
         print(f"Warning: Could not find entity {name}", file=sys.stderr)
         return None, None

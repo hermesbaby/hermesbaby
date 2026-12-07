@@ -82,7 +82,8 @@ EOF
     assert_success
     assert_file_contains out/docs/html/.htaccess 'Require method GET HEAD'
     assert_file_contains out/docs/html/.htaccess 'Require method DELETE'
-    assert_file_contains out/docs/html/.htaccess 'Require ldap-group "CN=Maintainers,OU=Groups,DC=example"'
+    assert_file_contains out/docs/html/.htaccess 'Require ldap-group CN=Engineering,OU=Groups,DC=example'
+    assert_file_contains out/docs/html/.htaccess 'Require ldap-group CN=Maintainers,OU=Groups,DC=example'
     assert_file_not_contains out/docs/html/.htaccess 'Require method PUT'
     assert_file_contains out/docs/html/index.html '&lt;img'
     assert_file_not_contains out/docs/html/index.html '<img src=x'

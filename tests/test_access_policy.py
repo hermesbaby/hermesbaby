@@ -21,7 +21,7 @@ def resolve(monkeypatch):
         if name == "missing":
             return None, None
         if name == "team":
-            return "group", 'Require ldap-group "CN=team,OU=Groups,DC=example"'
+            return "group", "Require ldap-group CN=team,OU=Groups,DC=example"
         return "user", f'Require user "{name}"'
 
     monkeypatch.setattr(access, "get_ldap_path", lookup)
@@ -165,6 +165,8 @@ def test_pdf_index_template_displays_escaped_access_policy():
 
 
 def test_ldap_resolution_and_quoting(monkeypatch):
+    group = SimpleNamespace(dn=r'CN=Team \"A\"\, %{literal} $1 ${literal},OU=Groups,DC=example\ ')
+
     class ADUser:
         @staticmethod
         def from_cn(name):
@@ -173,16 +175,20 @@ def test_ldap_resolution_and_quoting(monkeypatch):
     class ADGroup:
         @staticmethod
         def from_cn(name):
-            return SimpleNamespace(dn='CN=Team "A",OU=Groups,DC=example')
+            return group
 
     fake_pyad = SimpleNamespace(aduser=SimpleNamespace(ADUser=ADUser),
                                 adgroup=SimpleNamespace(ADGroup=ADGroup))
     monkeypatch.setitem(sys.modules, "pyad", fake_pyad)
     assert access.get_ldap_path('alice "A"') == ("user", 'Require user "alice \\"A\\""')
-    monkeypatch.setattr(ADUser, "from_cn", lambda name: None)
-    assert access.get_ldap_path("team") == (
-        "group", 'Require ldap-group "CN=Team \\"A\\",OU=Groups,DC=example"'
+    expected = (
+        "group",
+        r"Require ldap-group CN=Team \134\042A\134\042\134, \045{literal} \0441 \044{literal},OU=Groups,DC=example\134\040",
     )
+    monkeypatch.setattr(ADUser, "from_cn", lambda name: None)
+    assert access.get_ldap_path("team") == expected
+    monkeypatch.setattr(ADUser, "from_cn", lambda name: group)
+    assert access.get_ldap_path("team") == expected
 
 
 def test_legacy_unrelated_settings_and_empty_operations():
@@ -236,7 +242,7 @@ def test_apache_method_authorization(tmp_path, monkeypatch):
     source.write_text(yaml.safe_dump({"read": {"ldap-user": ["reader"]},
                                       "delete": {"ldap-user": ["deleter"], "ldap-group": ["team"]}}))
     monkeypatch.setattr(access, "get_ldap_path", lambda name: (
-        ("group", 'Require ldap-group "CN=team,OU=Groups,DC=example"')
+        ("group", "Require ldap-group CN=team,OU=Groups,DC=example")
         if name == "team" else ("user", f'Require user "{name}"')
     ))
     access.main([], source, docroot / ".htaccess", None)
