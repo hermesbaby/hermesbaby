@@ -1149,48 +1149,54 @@ plantuml_latex_output_format = "pdf"
 # @see https://sphinxcontrib-mermaid-demo.readthedocs.io
 # @see https://mermaid.js.org/syntax/gitgraph.html
 
-if False:
+extensions.append("sphinxcontrib.mermaid")
 
-    extensions.append("sphinxcontrib.mermaid")
+# Set the output format depending on builder:
+# "raw" renders client-side in the browser (via mermaid.js), so no external
+# "mmdc"/headless-browser tool is required for HTML builds. For the
+# latex/PDF builder this is overwritten below with "pdf", since LaTeX cannot
+# execute JavaScript and therefore needs a pre-rendered static image.
 
-    # Set the output format depending on builder:
-    # Use svg but overwrite it in case we want to build a pdf via latex-builder
-
-    mermaid_output_format = "svg"
-
-
-    def setup_app__mermaid(app):
-        app.connect("builder-inited", _mermaid_on_builder_inited)
+mermaid_output_format = "raw"
 
 
-    app_setups.append(setup_app__mermaid)
+def setup_app__mermaid(app):
+    app.connect("builder-inited", _mermaid_on_builder_inited)
 
 
-    def _mermaid_on_builder_inited(app):
-
-        if "latex" == app.builder.name:
-            # Override setting(s)
-            app.config.mermaid_output_format = "pdf"
+app_setups.append(setup_app__mermaid)
 
 
-    # This allows commands other than binary executables to be executed on Windows.
-    # Does work on Windows, only.
-    if "Windows" == platform.system():
-        mermaid_cmd_shell = "True"
+def _mermaid_on_builder_inited(app):
 
-    # For individual parameters, a list of parameters can be added. Refer to https://github.com/mermaidjs/mermaid.cli#options.
-    mermaid_params = []
+    if "latex" == app.builder.name:
+        # Override setting(s)
+        app.config.mermaid_output_format = "pdf"
 
-    # Make it work under Linux as root (in CI in docker container)
-    # Works on Windows with any user as well.
-    mermaid_params += ["-p", winning_config_realpath("puppeteer.config.json")]
 
-    # Styling
-    mermaid_params += ["--backgroundColor", "transparent"]
-    mermaid_params += ["--theme", "forest"]
-    mermaid_params += ["--width", "400"]
+# This allows commands other than binary executables to be executed on Windows.
+# Does work on Windows, only.
+if "Windows" == platform.system():
+    mermaid_cmd_shell = "True"
 
-    mermaid_d3_zoom = True
+# For individual parameters, a list of parameters can be added. Refer to https://github.com/mermaidjs/mermaid.cli#options.
+mermaid_params = []
+
+# Make it work under Linux as root (in CI in docker container)
+# Works on Windows with any user as well.
+mermaid_params += ["-p", winning_config_realpath("puppeteer.config.json")]
+
+# Styling
+mermaid_params += ["--backgroundColor", "transparent"]
+mermaid_params += ["--theme", "forest"]
+
+# NOTE: "mermaid-cli" >= 11 renamed "--width"/"--height" to "--size" (a single
+# maximum dimension). Use "--size" so PDF builds work with current
+# "mermaid-cli" releases; this only affects the PDF/latex builder, since HTML
+# renders client-side via "mermaid_output_format = raw" above.
+mermaid_params += ["--size", "400"]
+
+mermaid_d3_zoom = True
 
 
 ### Author diagrams of arbitrary types with "Graphviz" ########################
@@ -1864,6 +1870,25 @@ if "drawio" not in myst_fence_as_directive:
     myst_fence_as_directive.append("drawio")
 
 smartquotes = False  #  Prevent (c) → ©, etc.
+
+
+### Support GitHub Flavored Markdown (GFM) alongside MyST #####################
+# @see https://github.github.com/gfm/
+# @see https://docs.github.com/en/get-started/writing-on-github
+#
+# Extends the MyST/myst-nb pipeline configured above so that Markdown
+# authored for GitHub.com (GFM plus the most common GitHub.com rendering
+# extensions, e.g. ```mermaid``` fences and ``> [!NOTE]`` alerts) renders
+# correctly, without maintaining two versions of the same document.
+# This does not replace or restrict MyST parsing in any way.
+
+extensions.append("hermesbaby.github_markdown")
+
+# GFM strikethrough is rendered as raw ``<s>`` HTML (there is no equivalent
+# docutils node); MyST warns about this on every use, as a reminder that it
+# has no LaTeX/PDF equivalent. HermesBaby already documents that limitation,
+# so the (non-actionable) warning is suppressed to keep `-W` builds clean.
+suppress_warnings.append("myst.strikethrough")
 
 myst_substitutions = {}
 

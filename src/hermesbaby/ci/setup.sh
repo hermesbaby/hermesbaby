@@ -70,6 +70,15 @@ else
 fi
 
 
+### Install mermaid-cli (needed for PDF/LaTeX rendering of Mermaid diagrams) ##
+
+if which mmdc; then
+    echo "mermaid-cli is already installed"
+else
+    npm install -g @mermaid-js/mermaid-cli
+fi
+
+
 ### Install plantuml ###########################################################
 
 if which plantuml; then
