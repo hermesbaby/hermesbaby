@@ -25,6 +25,7 @@ import re
 import runpy
 import subprocess
 import sys
+from pathlib import Path
 
 import requests
 import shutil
@@ -390,11 +391,12 @@ app_setups.append(setup_app__htaccess)
 
 def _htaccess_on_builder_inited(app, *, policy_path):
     if app.builder.name in ("dirhtml", "html"):
-        htaccess_path = os.path.join(app.outdir, ".htaccess")
-        # Sphinx copies an existing source policy later, but does not remove stale copies.
-        if not os.path.exists(policy_path) or not os.path.exists(htaccess_path):
-            with open(htaccess_path, "w", encoding="utf-8") as f:
-                f.write(htaccess_default_content)
+        # Sphinx asset exclusions can skip .htaccess and leave stale rules behind.
+        try:
+            content = Path(policy_path).read_bytes()
+        except FileNotFoundError:
+            content = htaccess_default_content.encode("utf-8")
+        (Path(app.outdir) / ".htaccess").write_bytes(content)
 
 ### Options for latex / PDF output ############################################
 # @see https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-latex-output

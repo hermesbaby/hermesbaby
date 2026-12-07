@@ -45,7 +45,7 @@ each uses the isolated project and mocked directory described above.
 | B3 | `invalid mixed policies fail without replacing existing authorization` | Generate a legacy policy, then attempt an update mixing a legacy user with an explicit delete section. | The update fails with a mixing diagnostic and the previously generated `.htaccess` is unchanged. |
 | B4 | `empty operations deny access and remove previously generated grants` | Generate/build an explicit read user with empty delete, then replace it with empty read and delete sections and rebuild. | Initially GET/HEAD is present and DELETE absent; after clearing both, `Require all denied` replaces method directives, the old user disappears from the index, and two denial messages are shown. |
 | B5 | `unknown operations and malformed principals fail with diagnostics` | Attempt updates with an unknown `write` section and with a scalar delete user instead of a list. | Each update fails with its respective diagnostic and does not create `.htaccess`. |
-| B6 | `removing the source policy revokes existing grants on rebuild` | Build with read and DELETE grants, remove `web_root/.htaccess`, and rebuild into the same output directory. | The output `.htaccess` denies all access without merging parent grants; both method branches and both index principals disappear. |
+| B6 | `removing the source policy revokes existing grants on rebuild` | Build with read and DELETE grants and Sphinx hidden-asset exclusions, remove `web_root/.htaccess`, and rebuild into the same output directory. | The initial output policy matches the source while other hidden assets stay excluded. After removal, the output `.htaccess` denies all access without merging parent grants; both method branches and both index principals disappear. |
 
 ## Coverage matrix
 
@@ -82,6 +82,7 @@ authorization. Each row is an implemented Bats policy state.
 | Missing or empty delete has no DELETE branch | ✓ | — | — | ✓ | — | ✓ | `test_method_branches`; Apache legacy request test |
 | Delete-only has no read branch | — | ✓ | — | — | — | — | `test_method_branches`; Apache delete-only request test |
 | Empty policy explicitly denies | — | — | — | ✓ | — | — | `test_method_branches`; Apache empty-policy request test |
+| Root authorization policy is copied despite hidden-asset exclusions | — | — | — | — | — | ✓ | — |
 | Missing source policy replaces previous grants with default denial | — | — | — | — | — | ✓ | `test-htaccess.bats` covers a fresh build without a policy |
 | No PUT method directive | ✓ | ✓ | — | — | — | — | `test_method_branches`; Apache PUT request test |
 | Index access labels | ✓ | — | — | — | — | — | `test_sphinx_page_context_preserves_existing_content` |

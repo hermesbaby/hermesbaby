@@ -177,6 +177,12 @@ EOF
 }
 
 @test "removing the source policy revokes existing grants on rebuild" {
+    cat > docs/conf.py <<'EOF'
+def exclude_hidden_assets(app, config):
+    config.exclude_patterns.extend([".[!.]*", "**/.[!.]*"])
+
+app.connect("config-inited", exclude_hidden_assets)
+EOF
     cat > docs/htaccess.yaml <<'EOF'
 read:
   ldap-user: [alice]
@@ -185,7 +191,11 @@ delete:
 EOF
     run python -m hermesbaby htaccess update .
     assert_success
+    touch docs/web_root/.hidden-asset
     run python -m hermesbaby html
+    assert_success
+    assert_file_not_exist out/docs/html/.hidden-asset
+    run cmp docs/web_root/.htaccess out/docs/html/.htaccess
     assert_success
     assert_file_contains out/docs/html/.htaccess 'Require method GET HEAD'
     assert_file_contains out/docs/html/.htaccess 'Require method DELETE'
