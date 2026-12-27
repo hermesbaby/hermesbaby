@@ -435,6 +435,8 @@ else:
 ]"""
 
 latex_elements = {
+    # Keep figures near their source without normally requesting float-only pages.
+    "figure_align": "!htb",
     "papersize": "a4paper",
     "pointsize": "10pt",
     "maxlistdepth": "10",
