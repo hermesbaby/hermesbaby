@@ -60,6 +60,9 @@ _configure_subtree() {
 
     run python -m hermesbaby pdf
     [ "$status" -eq 0 ]
+
+    # Native figure environments must use the technical-documentation default.
+    grep -Fq '\begin{figure}[!htb]' out/subtrees/drawio/pdf/*.tex
 }
 
 @test "hb pdf --subtree tables)" {
