@@ -14,13 +14,22 @@ permissions:
 
 jobs:
   test_build_package:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v2
+      uses: actions/checkout@v4
       with:
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Install uv
       uses: astral-sh/setup-uv@v10.3.0
@@ -29,28 +38,77 @@ jobs:
         python-version: "3.12"
 
     - name: Install dependencies
-      run: |
-        uv sync --all-groups --locked
+      run: uv sync --all-groups --locked
 
-    - name: Install external tools
+    - name: Select native Git for Windows Bash
+      if: runner.os == 'Windows'
+      shell: pwsh
       run: |
-        sudo ./src/hermesbaby/ci/setup.sh
+        'C:\Program Files\Git\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-    - name: Run unit tests
+    - name: Verify BATS harness
       run: |
-        uv run --locked pytest
+        bash --version
+        uv run --locked python -c "import platform, sys; print(platform.platform(), sys.executable)"
+        uv run --locked bash tests/e2e/bats/bin/bats --version
+        uv run --locked bash tests/e2e/bats/bin/bats --tap tests/e2e/test-hello-world.bats
 
-    - name: Run e2e tests
+    - name: Install external tools (Linux)
+      if: runner.os == 'Linux'
+      run: sudo ./src/hermesbaby/ci/setup.sh
+
+    - name: Install external tools (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
       run: |
-        uv run --locked tests/e2e/bats/bin/bats --tap --verbose-run -x tests/e2e/
+        choco install drawio inkscape graphviz --yes --no-progress
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        'C:\Program Files\Graphviz\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        'C:\Program Files\Inkscape\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+    - name: Install external tools (macOS)
+      if: runner.os == 'macOS'
+      run: |
+        brew install bash coreutils gnu-sed graphviz imagemagick ghostscript
+        brew install --cask drawio inkscape font-dejavu
+        echo "$(brew --prefix bash)/bin" >> "$GITHUB_PATH"
+        echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+        echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
+        echo "/Applications/Inkscape.app/Contents/MacOS" >> "$GITHUB_PATH"
+
+    - name: Install TeX Live (Windows and macOS)
+      if: runner.os != 'Linux'
+      # TeX-Live/setup-texlive-action v4.1.1
+      uses: TeX-Live/setup-texlive-action@eb78d21f41941476d9121e3a0abcab73265c876f
+      with:
+        version: '2026'
+        packages: >-
+          scheme-medium collection-luatex collection-latexextra
+          collection-fontsrecommended collection-langenglish
+          collection-langgerman collection-langfrench collection-langspanish
+          dejavu latexmk
+
+    - name: Verify external tool availability
+      run: |
+        java -version
+        dot -V
+        inkscape --version
+        lualatex --version
+        latexmk -v
+
+    - name: Run unit and integration tests
+      run: uv run --locked pytest
+
+    - name: Run system and end-to-end tests
+      run: |
+        uv run --locked bash tests/e2e/bats/bin/bats --tap --verbose-run -x tests/e2e/
 
     - name: Build package
-      run: |
-        uv build --no-sources
+      run: uv build --no-sources
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: hermesbaby-dist
+        name: ${{ runner.os == 'Linux' && 'hermesbaby-dist' || format('hermesbaby-dist-{0}', runner.os) }}
         path: dist/
         retention-days: ${{ github.ref_name == 'main' && 90 || 7 }}

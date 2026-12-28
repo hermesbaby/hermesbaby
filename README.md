@@ -126,6 +126,15 @@ Happy coding specifications ;-) "
 
 ## Development and Testing
 
+### Verification strategy
+
+Use pytest for unit and integration verification and BATS for black-box system and
+end-to-end verification. The CI matrix runs the suites on Linux, native Windows
+using Git Bash, and macOS. Cross-platform acceptance requires successful runs
+on all three platforms, not just the presence of a matrix.
+
+See the [verification framework decision](docs/hermesbaby/decisions/verification-frameworks.md).
+
 ### Running End-to-End (E2E) Tests
 
 The E2E tests are written using [BATS](https://github.com/bats-core/bats-core). To run them manually, ensure you have [uv](https://docs.astral.sh/uv/) installed and run `uv sync --all-groups`.
